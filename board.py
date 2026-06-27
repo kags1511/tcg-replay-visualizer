@@ -125,6 +125,32 @@ def _rail(ps, accent):
     )
 
 
+def _prize_strip(taken_ids, remaining, accent):
+    """Prizes the player has TAKEN (revealed, face-up) + remaining face-down."""
+    if not taken_ids and not remaining:
+        return ""
+    cards = []
+    for cid in taken_ids:
+        cards.append(
+            f"<div style='min-width:26px;height:34px;background:{PANEL};border:1px solid {LINE};"
+            f"border-top:2px solid {HP_GOOD};border-radius:5px;display:flex;align-items:center;"
+            f"justify-content:center;font-size:9px;color:{INK};padding:0 3px;white-space:nowrap;'>"
+            f"{card_name(cid, NAMES)}</div>"
+        )
+    for _ in range(max(0, remaining)):
+        cards.append(
+            f"<div style='width:24px;height:34px;background:#243056;border:1px solid {LINE};"
+            f"border-radius:5px;background-image:linear-gradient(135deg,#3a2d57,#243056);'></div>"
+        )
+    return (
+        f"<div style='margin-top:6px;'>"
+        f"<div style='font-size:9px;color:{DIM};margin-bottom:3px;'>PRIZES "
+        f"· {len(taken_ids)} taken · {remaining} left</div>"
+        f"<div style='display:flex;gap:4px;flex-wrap:wrap;'>{''.join(cards)}</div>"
+        f"</div>"
+    )
+
+
 def _hand_strip(hand_ids, hand_count, live, step, accent):
     """A row of hand cards. `hand_ids` are the known cards (may be carried from
     the player's last turn); `hand_count` is the true current size."""
@@ -194,10 +220,11 @@ def _player_half(ps, label, accent, is_acting, flip=False,
     )
     rail = f"<div style='margin-top:8px;'>{_rail(ps, accent)}</div>"
     hand = _hand_strip(hand_ids or [], hand_count, hand_live, hand_step, accent)
+    prizes = _prize_strip(ps.get("revealedPrizes") or [], len(ps.get("prize") or []), accent)
 
-    # opponent (flipped, on top): hand at very top, then rail, then field.
-    # your agent (bottom): field, then rail, then hand at the very bottom.
-    inner = (hand + rail + field) if flip else (field + rail + hand)
+    # opponent (flipped, on top): hand at very top, then rail+prizes, then field.
+    # your agent (bottom): field, then rail+prizes, then hand at the very bottom.
+    inner = (hand + rail + prizes + field) if flip else (field + rail + prizes + hand)
     border = f"2px solid {accent}" if is_acting else f"1px solid {LINE}"
     return (
         f"<div style='background:{PANEL_HI if is_acting else PANEL};border:{border};"
