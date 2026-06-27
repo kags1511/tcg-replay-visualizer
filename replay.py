@@ -227,7 +227,8 @@ def describe_choice(select, action, names):
 class Frame:
     """One decision step: the board at that moment + what happened + what was chosen."""
     __slots__ = ("step_index", "turn", "acting_player", "result",
-                 "current", "logs", "select", "action", "events", "choice")
+                 "current", "logs", "select", "action", "events", "choice",
+                 "hands", "hand_live", "hand_step", "hand_count")
 
     def __init__(self, step_index, view):
         obs = view["observation"]
@@ -242,12 +243,24 @@ class Frame:
         self.action = view.get("action") or []
         self.events = []   # filled by build_frames (needs names)
         self.choice = None
+        # hand info (filled by build_frames via carry-forward)
+        self.hands = {0: [], 1: []}        # best-known hand card ids per player
+        self.hand_live = {0: False, 1: False}  # is it from THIS step (vs carried)
+        self.hand_step = {0: None, 1: None}    # step the hand was last observed
+        self.hand_count = {0: 0, 1: 0}     # true hand size (count is always known)
 
 
 def build_frames(data, names=None):
-    """Replay dict -> ordered list of Frame, one per non-None view with an observation."""
+    """Replay dict -> ordered list of Frame, one per non-None view with an observation.
+
+    The engine only reveals the ACTING player's hand each step (the opponent's is
+    hidden — just a count). We carry each player's last-seen hand forward so both
+    hands are visible as you step, marking which is current vs last-known.
+    """
     names = names or {}
     frames = []
+    last_hand = {0: [], 1: []}
+    last_step = {0: None, 1: None}
     for si, step in enumerate(data.get("steps") or []):
         if not isinstance(step, list):
             continue
@@ -260,6 +273,21 @@ def build_frames(data, names=None):
             fr = Frame(si, view)
             fr.events = [fmt_log(l, names) for l in fr.logs]
             fr.choice = describe_choice(fr.select, fr.action, names)
+
+            players = fr.current.get("players") or []
+            # update any player whose hand cards are actually present this step
+            for pi in range(min(2, len(players))):
+                p = players[pi]
+                h = p.get("hand")
+                if isinstance(h, list) and h and any(c for c in h):
+                    last_hand[pi] = [c.get("id") for c in h if c]
+                    last_step[pi] = si
+                fr.hand_count[pi] = p.get("handCount", len(h) if isinstance(h, list) else 0)
+            acting = fr.acting_player
+            for pi in (0, 1):
+                fr.hands[pi] = list(last_hand[pi])
+                fr.hand_step[pi] = last_step[pi]
+                fr.hand_live[pi] = (pi == acting and last_step[pi] == si)
             frames.append(fr)
     return frames
 

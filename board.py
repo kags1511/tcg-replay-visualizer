@@ -125,7 +125,45 @@ def _rail(ps, accent):
     )
 
 
-def _player_half(ps, label, accent, is_acting, flip=False):
+def _hand_strip(hand_ids, hand_count, live, step, accent):
+    """A row of hand cards. `hand_ids` are the known cards (may be carried from
+    the player's last turn); `hand_count` is the true current size."""
+    n_known = len(hand_ids)
+    cards = []
+    for cid in hand_ids:
+        cards.append(
+            f"<div style='min-width:30px;height:40px;background:{PANEL};border:1px solid {LINE};"
+            f"border-top:2px solid {accent};border-radius:5px;display:flex;align-items:center;"
+            f"justify-content:center;font-size:10px;color:{INK};padding:0 4px;white-space:nowrap;'>"
+            f"{card_name(cid, NAMES)}</div>"
+        )
+    # if the true count is larger than what we know, pad with face-down cards
+    extra = max(0, (hand_count or 0) - n_known)
+    for _ in range(extra):
+        cards.append(
+            f"<div style='width:28px;height:40px;background:#243056;border:1px solid {LINE};"
+            f"border-radius:5px;background-image:linear-gradient(135deg,#243056,#1b2236);'></div>"
+        )
+    if not cards:
+        cards.append(f"<div style='font-size:10px;color:{DIM};'>empty hand</div>")
+
+    if live:
+        tag = f"<span style='color:{accent};font-weight:700;'>live</span>"
+    elif step is not None:
+        tag = f"<span style='color:{DIM};'>last seen step {step}</span>"
+    else:
+        tag = f"<span style='color:{DIM};'>hidden</span>"
+    return (
+        f"<div style='margin-top:8px;'>"
+        f"<div style='font-size:9px;color:{DIM};margin-bottom:3px;'>HAND "
+        f"({hand_count}) · {tag}</div>"
+        f"<div style='display:flex;gap:4px;flex-wrap:wrap;'>{''.join(cards)}</div>"
+        f"</div>"
+    )
+
+
+def _player_half(ps, label, accent, is_acting, flip=False,
+                 hand_ids=None, hand_count=0, hand_live=False, hand_step=None):
     name_plate = (
         f"<div style='display:flex;align-items:center;gap:8px;margin-bottom:6px;'>"
         f"<span style='font-size:13px;font-weight:800;color:{accent};'>{label}</span>"
@@ -155,8 +193,11 @@ def _player_half(ps, label, accent, is_acting, flip=False):
         f"</div>"
     )
     rail = f"<div style='margin-top:8px;'>{_rail(ps, accent)}</div>"
+    hand = _hand_strip(hand_ids or [], hand_count, hand_live, hand_step, accent)
 
-    inner = (rail + field) if flip else (field + rail)
+    # opponent (flipped, on top): hand at very top, then rail, then field.
+    # your agent (bottom): field, then rail, then hand at the very bottom.
+    inner = (hand + rail + field) if flip else (field + rail + hand)
     border = f"2px solid {accent}" if is_acting else f"1px solid {LINE}"
     return (
         f"<div style='background:{PANEL_HI if is_acting else PANEL};border:{border};"
@@ -180,11 +221,22 @@ def render_board(frame, names, teams=("P0", "P1"), height=620):
     p0_label = f"P0 · {teams[0]}" if teams and len(teams) > 0 else "P0"
     p1_label = f"P1 · {teams[1]}" if teams and len(teams) > 1 else "P1"
 
+    # hand info carried on the frame (engine only reveals the acting player's
+    # hand; the other is the last-seen hand from that player's previous turn)
+    hands = getattr(frame, "hands", {0: [], 1: []})
+    hand_live = getattr(frame, "hand_live", {0: False, 1: False})
+    hand_step = getattr(frame, "hand_step", {0: None, 1: None})
+    hand_count = getattr(frame, "hand_count", {0: 0, 1: 0})
+
     # opponent (P1) on top, your agent (P0) on the bottom
     top = _player_half(players[1] if len(players) > 1 else {}, p1_label, P1_COLOR,
-                       is_acting=(acting == 1), flip=True)
+                       is_acting=(acting == 1), flip=True,
+                       hand_ids=hands.get(1), hand_count=hand_count.get(1, 0),
+                       hand_live=hand_live.get(1, False), hand_step=hand_step.get(1))
     bottom = _player_half(players[0] if len(players) > 0 else {}, p0_label, P0_COLOR,
-                          is_acting=(acting == 0), flip=False)
+                          is_acting=(acting == 0), flip=False,
+                          hand_ids=hands.get(0), hand_count=hand_count.get(0, 0),
+                          hand_live=hand_live.get(0, False), hand_step=hand_step.get(0))
 
     turn = frame.turn
     result = frame.result
