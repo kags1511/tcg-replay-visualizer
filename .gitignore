@@ -5,3 +5,6 @@ __pycache__/
 *.zip
 *.csv
 .env
+
+# the bundled card-name database must ship with the app
+!cards.json
