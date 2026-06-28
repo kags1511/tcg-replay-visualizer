@@ -333,3 +333,76 @@ def load_card_names(file_bytes, filename=""):
         except (ValueError, TypeError, KeyError):
             continue
     return names
+
+
+# ── rich-viewer payload (board + log + card detail per step, JSON for the JS) ──
+def _payload_mons(lst):
+    out = []
+    for m in (lst or []):
+        if not m:
+            continue
+        hp = m.get("hp") or 0
+        mx = m.get("maxHp") or hp or 0
+        out.append({
+            "id": m.get("id"),
+            "hp": hp,
+            "maxHp": mx,
+            "energies": list(m.get("energies") or []),
+            "tools": len(m.get("tools") or []),
+            "dmg": max(0, mx - hp),
+        })
+    return out
+
+
+def _payload_player(p):
+    return {
+        "active": _payload_mons(p.get("active")),
+        "bench": _payload_mons(p.get("bench")),
+        "handCount": p.get("handCount", len(p.get("hand") or [])),
+        "deckCount": p.get("deckCount", 0),
+        "discardCount": len(p.get("discard") or []),
+        "prizeCount": len(p.get("prize") or []),
+        "hand": [c.get("id") for c in (p.get("hand") or []) if c],
+        "revealedPrizes": list(p.get("revealedPrizes") or []),
+        "status": {k: int(bool(p.get(k)))
+                   for k in ("poisoned", "burned", "asleep", "paralyzed", "confused")},
+    }
+
+
+def build_payload(data, frames, cards):
+    """frames + card db -> a compact JSON dict the viewer component renders.
+
+    cards: {int_id: {"name","exp","no"}}. Only ids used in this game are emitted.
+    """
+    used = set()
+    out_frames = []
+    for f in frames:
+        players = f.current.get("players") or []
+        pj = [_payload_player(players[i]) if i < len(players) else {} for i in range(2)]
+        for pl in pj:
+            for z in pl.get("active", []) + pl.get("bench", []):
+                if z.get("id") is not None:
+                    used.add(int(z["id"]))
+            for cid in pl.get("hand", []) + pl.get("revealedPrizes", []):
+                if cid is not None:
+                    used.add(int(cid))
+        acting = f.acting_player
+        focus = None
+        if acting is not None and acting < len(pj) and pj[acting].get("active"):
+            focus = pj[acting]["active"][0].get("id")
+        out_frames.append({
+            "step": f.step_index, "turn": f.turn, "acting": acting,
+            "result": f.result, "players": pj,
+            "events": [{"tag": t, "text": x} for (t, x) in f.events],
+            "choice": f.choice, "focus": focus,
+        })
+    cards = cards or {}
+    name_map = {}
+    for i in used:
+        info = cards.get(i) or cards.get(str(i)) or {}
+        name_map[str(i)] = {
+            "name": info.get("name", f"#{i}"),
+            "exp": info.get("exp", ""),
+            "no": info.get("no", ""),
+        }
+    return {"meta": game_summary(data, frames), "cards": name_map, "frames": out_frames}

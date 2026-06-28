@@ -1,0 +1,317 @@
+<div id="app">
+<div id="stage">
+  <!-- LEFT: log -->
+  <div class="panel" id="logPanel">
+    <div class="panel-h">Log</div>
+    <div id="log"></div>
+  </div>
+
+  <!-- CENTER: pitch -->
+  <div id="pitchWrap">
+    <div id="topbar">
+      <span id="meta"></span>
+      <span id="turnBadge"></span>
+    </div>
+    <div id="pitch">
+      <div class="half" id="oppHalf"></div>
+      <div id="midline"><div id="pokeball"></div></div>
+      <div class="half" id="youHalf"></div>
+      <div id="resultBanner"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: card detail -->
+  <div class="panel" id="detailPanel">
+    <div class="panel-h">Card</div>
+    <div id="detail"></div>
+  </div>
+</div>
+
+<!-- BOTTOM: playback -->
+<div id="bar">
+  <button class="pb" id="firstBtn" title="First">⏮</button>
+  <button class="pb" id="prevBtn" title="Prev">◀</button>
+  <button class="pb" id="playBtn" title="Play/Pause">▶</button>
+  <button class="pb" id="nextBtn" title="Next">▶▶</button>
+  <span class="speeds">
+    <label><input type="radio" name="sp" value="1">×1</label>
+    <label><input type="radio" name="sp" value="1.5" checked>×1.5</label>
+    <label><input type="radio" name="sp" value="2">×2</label>
+    <label><input type="radio" name="sp" value="3">×3</label>
+  </span>
+  <input type="range" id="scrub" min="0" value="0" step="1">
+  <span id="counter"><input id="stepBox" type="number" min="1"> / <span id="total"></span></span>
+</div>
+</div>
+
+<style>
+  #app{font-family:Inter,'Segoe UI',system-ui,sans-serif;color:#e8ecf5;
+       background:#0e1320;border-radius:12px;overflow:hidden;
+       display:flex;flex-direction:column;height:740px;}
+  #stage{display:flex;flex:1;min-height:0;}
+  .panel{display:flex;flex-direction:column;min-width:0;background:#141a2b;}
+  #logPanel{width:240px;border-right:1px solid #243049;}
+  #detailPanel{width:248px;border-left:1px solid #243049;}
+  .panel-h{font-weight:800;font-size:13px;padding:8px 12px;color:#cdd6ea;
+           border-bottom:1px solid #243049;letter-spacing:.4px;background:#101626;}
+  #log{flex:1;overflow-y:auto;padding:8px 10px;font-size:12px;line-height:1.5;}
+  #detail{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;align-items:center;}
+
+  /* pitch */
+  #pitchWrap{flex:1;display:flex;flex-direction:column;min-width:0;background:#0e1320;}
+  #topbar{display:flex;align-items:center;justify-content:space-between;
+          padding:6px 14px;font-size:12px;color:#aeb8d0;}
+  #turnBadge{font-weight:800;color:#f2c12e;}
+  #pitch{position:relative;flex:1;margin:0 12px 12px;border-radius:14px;
+         background:radial-gradient(circle at 50% 50%,#3f8f57,#2f7546);
+         box-shadow:inset 0 0 0 3px rgba(255,255,255,.25);
+         display:flex;flex-direction:column;overflow:hidden;}
+  .half{flex:1;display:flex;align-items:center;gap:10px;padding:10px 16px;min-height:0;}
+  #midline{height:0;border-top:2px dashed rgba(255,255,255,.45);position:relative;}
+  #pokeball{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%);
+            border-radius:50%;background:
+              linear-gradient(#eef2f7 0 46%,#243049 46% 54%,#eef2f7 54% 100%);
+            box-shadow:0 0 0 3px rgba(255,255,255,.5);}
+  #pokeball:after{content:'';position:absolute;left:50%;top:50%;width:16px;height:16px;
+            transform:translate(-50%,-50%);border-radius:50%;background:#eef2f7;
+            box-shadow:0 0 0 3px #243049;}
+  #resultBanner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+            background:rgba(20,15,35,.92);border:1px solid #7a5fa8;border-radius:10px;
+            padding:10px 22px;font-weight:800;font-size:16px;display:none;z-index:5;}
+
+  /* zones inside a half */
+  .zone-prizes{display:flex;flex-direction:column;gap:3px;width:74px;}
+  .zone-field{flex:1;display:flex;align-items:center;gap:14px;min-width:0;}
+  .zone-counts{width:78px;text-align:center;}
+  .col-label{font-size:9px;color:rgba(255,255,255,.8);text-transform:uppercase;
+             letter-spacing:.5px;margin-bottom:3px;text-align:center;}
+  .bench{display:flex;gap:6px;flex-wrap:wrap;flex:1;}
+  .count{font-size:18px;font-weight:800;color:#fff;line-height:1;}
+  .count-l{font-size:9px;color:rgba(255,255,255,.85);text-transform:uppercase;}
+  .nameplate{font-size:12px;font-weight:800;}
+  .acting-tag{font-size:9px;background:#f2c12e;color:#101626;border-radius:5px;
+              padding:1px 6px;font-weight:800;margin-left:6px;}
+
+  /* card tile */
+  .card{position:relative;width:66px;border-radius:7px;background:#eef0f7;color:#1a2030;
+        box-shadow:0 2px 5px rgba(0,0,0,.35);cursor:pointer;overflow:hidden;
+        border:1px solid rgba(0,0,0,.15);transition:transform .08s;}
+  .card.big{width:80px;}
+  .card:hover{transform:translateY(-2px);}
+  .card .band{height:5px;}
+  .card .cn{font-size:8.5px;font-weight:700;line-height:1.05;padding:3px 4px 1px;
+            height:22px;overflow:hidden;}
+  .card .hpbar{height:4px;background:#cfd4e0;margin:1px 4px 0;border-radius:3px;overflow:hidden;}
+  .card .hpfill{height:100%;}
+  .card .hptxt{font-size:7.5px;color:#566;padding:0 4px;}
+  .card .en{display:flex;flex-wrap:wrap;gap:1px;padding:2px 4px 4px;min-height:12px;}
+  .pip{width:11px;height:11px;border-radius:50%;font-size:7px;font-weight:800;color:#1a1a1a;
+       display:flex;align-items:center;justify-content:center;}
+  .dmg{position:absolute;top:14px;left:50%;transform:translateX(-50%);
+       font-size:20px;font-weight:900;color:#fff;text-shadow:0 0 4px #000,0 0 4px #000;}
+  .tool{position:absolute;top:6px;right:4px;font-size:9px;}
+  .empty{width:66px;height:78px;border:1px dashed rgba(255,255,255,.4);border-radius:7px;
+         display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.6);
+         font-size:9px;}
+  .prizecard{height:15px;border-radius:3px;background:linear-gradient(135deg,#5b4a86,#3a2f57);
+             border:1px solid rgba(255,255,255,.25);}
+  .prizecard.taken{background:#eef0f7;color:#1a2030;font-size:7.5px;font-weight:700;
+             display:flex;align-items:center;padding:0 3px;overflow:hidden;white-space:nowrap;}
+  .status-badges{display:flex;gap:3px;margin-left:auto;}
+  .sb{font-size:8px;font-weight:800;border-radius:4px;padding:1px 4px;color:#101010;}
+
+  /* detail card */
+  .dcard{width:200px;border-radius:12px;background:#eef0f7;color:#1a2030;overflow:hidden;
+         box-shadow:0 6px 18px rgba(0,0,0,.45);}
+  .dcard .dband{height:42px;display:flex;align-items:center;justify-content:space-between;
+         padding:0 12px;color:#fff;font-weight:900;}
+  .dcard .dbody{padding:12px;}
+  .dpip{width:18px;height:18px;border-radius:50%;font-size:10px;font-weight:800;color:#1a1a1a;
+        display:inline-flex;align-items:center;justify-content:center;margin:2px;}
+  .drow{font-size:12px;margin:6px 0;color:#33405a;}
+  .dfoot{font-size:10px;color:#7a869c;border-top:1px solid #d6dbe6;padding:8px 12px;}
+  .hint{color:#7a869c;font-size:12px;text-align:center;margin-top:30px;}
+
+  /* log lines */
+  .turnsep{margin:9px 0 4px;font-size:11px;font-weight:800;color:#f2c12e;letter-spacing:.4px;}
+  .ev{padding:2px 6px;border-radius:4px;margin:1px 0;border-left:3px solid transparent;}
+  .ev.cur{background:#243056;border-left-color:#f2c12e;}
+  .who-you{color:#5fa8e0;font-weight:800;}
+  .who-opp{color:#e87bb0;font-weight:800;}
+
+  /* playback bar */
+  #bar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#101626;
+       border-top:1px solid #243049;}
+  .pb{background:#243056;color:#e8ecf5;border:none;border-radius:7px;padding:6px 10px;
+      font-size:13px;cursor:pointer;}
+  .pb:hover{background:#2f3e66;}
+  .speeds{display:flex;gap:8px;font-size:11px;color:#aeb8d0;}
+  .speeds label{cursor:pointer;}
+  #scrub{flex:1;accent-color:#4aa3e0;}
+  #counter{font-size:12px;color:#cdd6ea;}
+  #stepBox{width:48px;background:#0e1320;color:#e8ecf5;border:1px solid #243049;
+           border-radius:5px;padding:2px 4px;}
+</style>
+
+<script>
+const DATA = __DATA__;
+const EN = {0:["C","#c9c0b3"],1:["G","#5fbb6f"],2:["R","#e8623a"],3:["W","#4aa3e0"],
+  4:["L","#f2c12e"],5:["P","#b160c4"],6:["F","#c8893b"],7:["D","#6b6b7b"],
+  8:["M","#8a99a8"],9:["N","#c7a86b"],10:["*","#d0b8e0"],11:["Y","#9a6fb0"]};
+const TAGCOL = {turn:"#f2c12e",draw:"#7aa0d0",play:"#5fbb6f",energy:"#4aa3e0",
+  evolve:"#b160c4",attack:"#e8623a",damage:"#e8623a",heal:"#5fbb6f",status:"#c89b3c",
+  coin:"#c9c0b3",move:"#9aa3bc",result:"#d0b8e0",dim:"#8a93ac"};
+
+const F = DATA.frames, C = DATA.cards, M = DATA.meta;
+let cur = 0, playing = false, speed = 1.5, focusOverride = null, timer = null;
+
+const cname = id => (C[id] && C[id].name) ? C[id].name : ("#"+id);
+function hue(id){ let h=0,s=""+id; for(const ch of s) h=(h*31+ch.charCodeAt(0))%360; return h; }
+const accent = id => `hsl(${hue(id)},55%,55%)`;
+
+function pips(arr){ return (arr||[]).map(e=>{const [l,c]=EN[e]||["?","#888"];
+  return `<span class="pip" style="background:${c}">${l}</span>`;}).join(""); }
+
+function hpbar(hp,mx){ const f=Math.max(0,Math.min(1,mx?hp/mx:0));
+  const col=f>.5?"#5fbb6f":(f>.25?"#f2c12e":"#e8623a");
+  return `<div class="hpbar"><div class="hpfill" style="width:${f*100}%;background:${col}"></div></div>
+          <div class="hptxt">${hp}/${mx}</div>`; }
+
+function cardTile(m, big){
+  if(!m) return `<div class="empty">empty</div>`;
+  const id=m.id;
+  return `<div class="card ${big?'big':''}" onclick="setFocus(${id})">
+    <div class="band" style="background:${accent(id)}"></div>
+    ${m.dmg>0?`<div class="dmg">${m.dmg}</div>`:""}
+    ${m.tools>0?`<div class="tool">🔧</div>`:""}
+    <div class="cn">${cname(id)}</div>
+    ${hpbar(m.hp,m.maxHp)}
+    <div class="en">${pips(m.energies)}</div>
+  </div>`;
+}
+
+const SB={poisoned:["PSN","#7fc24a"],burned:["BRN","#e8623a"],asleep:["SLP","#7aa0d0"],
+  paralyzed:["PAR","#f2c12e"],confused:["CNF","#b160c4"]};
+function statusBadges(st){ if(!st) return "";
+  return Object.keys(SB).filter(k=>st[k]).map(k=>{const [l,c]=SB[k];
+    return `<span class="sb" style="background:${c}">${l}</span>`;}).join(""); }
+
+function prizeCol(p){
+  let h="";
+  (p.revealedPrizes||[]).forEach(id=>{ h+=`<div class="prizecard taken">${cname(id)}</div>`; });
+  for(let i=0;i<(p.prizeCount||0);i++) h+=`<div class="prizecard"></div>`;
+  return `<div class="zone-prizes"><div class="col-label">Prizes</div>${h||'<div class="col-label">—</div>'}</div>`;
+}
+function counts(p){
+  return `<div class="zone-counts">
+    <div class="count">${p.deckCount||0}</div><div class="count-l">deck</div>
+    <div class="count" style="margin-top:6px">${p.discardCount||0}</div><div class="count-l">discard</div>
+    <div class="count" style="margin-top:6px">${p.handCount||0}</div><div class="count-l">hand</div>
+  </div>`;
+}
+function field(p, ac){
+  const active = (p.active&&p.active[0])?cardTile(p.active[0],true):cardTile(null,true);
+  const bench = [];
+  for(let i=0;i<5;i++) bench.push(cardTile((p.bench||[])[i]||null,false));
+  return `<div class="zone-field">
+     <div><div class="col-label">Active</div>${active}</div>
+     <div style="flex:1"><div class="col-label">Bench</div><div class="bench">${bench.join("")}</div></div>
+   </div>`;
+}
+function half(p, side, isActing, label, col, flip){
+  const plate=`<div style="display:flex;align-items:center;padding:0 4px 4px">
+     <span class="nameplate" style="color:${col}">${label}</span>
+     ${isActing?'<span class="acting-tag">ACTING</span>':''}
+     <span class="status-badges">${statusBadges(p.status)}</span></div>`;
+  const row=`${prizeCol(p)}${field(p,isActing)}${counts(p)}`;
+  return `<div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0">
+     ${flip?'':plate}<div style="display:flex;align-items:center;gap:10px">${row}</div>${flip?plate:''}</div>`;
+}
+
+function render(){
+  const f=F[cur], p0=f.players[0]||{}, p1=f.players[1]||{};
+  document.getElementById("oppHalf").innerHTML = half(p1,1,f.acting===1,"OPPONENT (P1)","#e87bb0",true);
+  document.getElementById("youHalf").innerHTML = half(p0,0,f.acting===0,"YOU (P0)","#5fa8e0",false);
+  document.getElementById("turnBadge").textContent = "Turn "+(f.turn??"-")+" · step "+f.step;
+  // result banner
+  const rb=document.getElementById("resultBanner");
+  if(f.result!=null && f.result>=0){ rb.style.display="block";
+     rb.textContent = "🏁 "+(f.result===0?"P0 WINS":f.result===1?"P1 WINS":"DRAW"); }
+  else rb.style.display="none";
+  renderLog(); renderDetail(focusOverride!=null?focusOverride:f.focus);
+  // controls
+  document.getElementById("scrub").value=cur;
+  document.getElementById("stepBox").value=cur+1;
+  document.getElementById("playBtn").textContent = playing?"⏸":"▶";
+}
+
+function renderLog(){
+  let html="", lastTurn=null;
+  for(let i=0;i<=cur;i++){ const f=F[i];
+    if(f.turn!==lastTurn){ html+=`<div class="turnsep">── TURN ${f.turn} ──</div>`; lastTurn=f.turn; }
+    const isCur=i===cur;
+    let lines="";
+    for(const e of f.events){ const col=TAGCOL[e.tag]||"#8a93ac";
+      let t=e.text, who="";
+      if(/^P0\b/.test(t)){who=`<span class="who-you">YOU</span> `; t=t.replace(/^P0\s*/,"");}
+      else if(/^P1\b/.test(t)){who=`<span class="who-opp">OPP</span> `; t=t.replace(/^P1\s*/,"");}
+      lines+=`<div style="color:${col}">${who}${t}</div>`;
+    }
+    if(f.choice){ const who=f.acting===0?'<span class="who-you">YOU</span>':'<span class="who-opp">OPP</span>';
+      lines+=`<div style="color:#e8ecf5">${who} decided: ${f.choice}</div>`; }
+    if(!lines) lines=`<div style="color:#6b7280">(no visible events)</div>`;
+    html+=`<div class="ev ${isCur?'cur':''}">${lines}</div>`;
+  }
+  const L=document.getElementById("log"); L.innerHTML=html; L.scrollTop=L.scrollHeight;
+}
+
+function renderDetail(id){
+  const d=document.getElementById("detail");
+  if(id==null){ d.innerHTML='<div class="hint">Click any card to inspect it.</div>'; return; }
+  // find the live mon (for hp/energy) in the current frame, else just name
+  const f=F[cur]; let mon=null;
+  for(const p of f.players){ for(const z of (p.active||[]).concat(p.bench||[]))
+     if(z.id===id){ mon=z; break; } if(mon) break; }
+  const info=C[id]||{}; const col=accent(id);
+  d.innerHTML=`<div class="dcard">
+    <div class="dband" style="background:${col}">
+      <span style="font-size:13px">${cname(id)}</span>
+      ${mon?`<span>${mon.hp}/${mon.maxHp} HP</span>`:""}
+    </div>
+    <div class="dbody">
+      ${mon?hpbar(mon.hp,mon.maxHp):""}
+      ${mon?`<div class="drow">Attached energy</div><div>${pips(mon.energies)||'<span style="color:#7a869c">none</span>'}</div>`:""}
+      ${mon&&mon.dmg>0?`<div class="drow">Damage taken: <b>${mon.dmg}</b></div>`:""}
+      ${mon&&mon.tools>0?`<div class="drow">Tools attached: ${mon.tools}</div>`:""}
+      ${!mon?'<div class="drow" style="color:#7a869c">This card is not in play right now.</div>':''}
+    </div>
+    <div class="dfoot">${info.exp||""} ${info.no?("· "+info.no):""} · card&nbsp;#${id}</div>
+  </div>`;
+}
+
+window.setFocus = function(id){ focusOverride=id; renderDetail(id); };
+
+function go(i){ cur=Math.max(0,Math.min(F.length-1,i)); render(); }
+function step(){ if(cur<F.length-1){ focusOverride=null; go(cur+1);} else stop(); }
+function play(){ if(cur>=F.length-1) go(0); playing=true; render(); schedule(); }
+function stop(){ playing=false; if(timer)clearTimeout(timer); render(); }
+function schedule(){ if(timer)clearTimeout(timer); if(!playing)return;
+  timer=setTimeout(()=>{ step(); schedule(); }, 1100/speed); }
+
+// wire controls
+document.getElementById("playBtn").onclick=()=>playing?stop():play();
+document.getElementById("nextBtn").onclick=()=>{focusOverride=null;stop();go(cur+1);};
+document.getElementById("prevBtn").onclick=()=>{focusOverride=null;stop();go(cur-1);};
+document.getElementById("firstBtn").onclick=()=>{focusOverride=null;stop();go(0);};
+document.getElementById("scrub").oninput=e=>{focusOverride=null;stop();go(+e.target.value);};
+document.getElementById("stepBox").onchange=e=>{focusOverride=null;stop();go((+e.target.value||1)-1);};
+document.querySelectorAll('input[name=sp]').forEach(r=>r.onchange=e=>{speed=+e.target.value; if(playing)schedule();});
+
+// init
+document.getElementById("meta").innerHTML =
+  `<b>${M.teams?M.teams[0]:'P0'}</b> vs <b>${M.teams?M.teams[1]:'P1'}</b> · `+
+  `winner <b style="color:#f2c12e">${M.winner}</b> · ${M.turns} turns · ${M.decisions} steps`;
+document.getElementById("scrub").max=F.length-1;
+document.getElementById("total").textContent=F.length;
+render();
+</script>
